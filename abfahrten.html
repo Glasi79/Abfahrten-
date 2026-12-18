@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Abfahrten">
+<title>Abfahrten</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0e0e;--ink:#f4f4f4;--mute:#8a8a8a;--line:#2a2a2a;--red:#e4002b;--go:#ffd400}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink)}
+body{font:17px/1.3 Archivo,-apple-system,Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);transition:opacity 1s}
+body.night{opacity:.35}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:18px 20px 12px;border-top:6px solid var(--red)}
+#stn{font-family:Archivo;font-weight:800;font-stretch:112%;font-size:clamp(22px,6vw,40px);line-height:1.05}
+#sub{color:var(--mute);font-size:14px;margin-top:4px}
+#clock{font-family:Archivo;font-weight:800;font-stretch:112%;font-size:clamp(34px,11vw,72px);line-height:1;font-variant-numeric:tabular-nums}
+
+#list{list-style:none;padding:0 20px}
+#list li{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ln{flex:none;min-width:56px;height:44px;padding:0 8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;border-radius:6px;background:#fff;color:#000}
+.ln.T{background:var(--red);color:#fff}
+.ln.B{background:#fff;color:#000;border-radius:22px}
+.to{flex:1;min-width:0}
+.to b{display:block;font-weight:600;font-size:clamp(17px,4.6vw,28px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.to small{color:var(--mute);font-size:14px}
+.to small.late{color:var(--red);font-weight:600}
+.min{flex:none;text-align:right;font-family:Archivo;font-weight:800;font-stretch:112%;font-size:clamp(28px,8vw,52px);line-height:1;font-variant-numeric:tabular-nums}
+.min i{font-style:normal;font-size:.5em;margin-left:2px}
+li.go .min{color:var(--go)}
+li.go .to small{color:var(--go)}
+li.miss{opacity:.35}
+
+#foot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px calc(10px + env(safe-area-inset-bottom));color:var(--mute);font-size:13px;background:var(--bg)}
+#foot.err{color:var(--red)}
+#gear{background:none;border:1px solid var(--line);color:var(--mute);font:inherit;font-size:13px;padding:10px 14px;border-radius:8px}
+
+#set{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;background:var(--bg);padding:24px 20px;display:none;overflow:auto;-webkit-user-select:text;user-select:text}
+#set.on{display:block}
+#set h2{font-family:Archivo;font-weight:800;font-stretch:112%;font-size:30px;margin-bottom:18px;border-top:6px solid var(--red);padding-top:14px}
+#set label{display:block;color:var(--mute);font-size:14px;margin:16px 0 6px}
+#set input{width:100%;font:inherit;font-size:18px;padding:12px;border-radius:8px;border:1px solid #444;background:#1a1a1a;color:var(--ink)}
+#hits button,#set .btn{display:block;width:100%;text-align:left;font:inherit;font-size:18px;padding:12px;margin-top:6px;border-radius:8px;border:1px solid var(--line);background:#161616;color:var(--ink)}
+#set .row{display:flex;gap:10px;margin-top:24px}
+#set .btn.p{background:var(--red);border-color:var(--red);color:#fff;text-align:center}
+#set .btn{text-align:center}
+#set p{color:var(--mute);font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div id="stn">Allschwil, Dorf</div>
+    <div id="sub">Abfahrten werden geladen …</div>
+  </div>
+  <div id="clock">--:--</div>
+</header>
+
+<ul id="list"></ul>
+
+<div id="foot"><span id="stat">–</span><button id="gear" type="button">Einstellungen</button></div>
+
+<div id="set">
+  <h2>Einstellungen</h2>
+  <label for="q">Haltestelle</label>
+  <input id="q" type="search" autocomplete="off" placeholder="z. B. Allschwil, Kirche">
+  <div id="hits"></div>
+  <label for="walk">Fussweg zur Haltestelle (Minuten)</label>
+  <input id="walk" type="number" min="0" max="30" inputmode="numeric">
+  <p>Gelb = jetzt losgehen, damit ihr es erwischt. Verbindungen, die zu Fuss nicht mehr erreichbar sind, werden blass.</p>
+  <label for="lim">Anzahl Abfahrten</label>
+  <input id="lim" type="number" min="4" max="20" inputmode="numeric">
+  <label for="night">Nachts abdunkeln (von–bis, Stunde)</label>
+  <input id="night" type="text" placeholder="23-6">
+  <div class="row">
+    <button class="btn" id="cancel" type="button">Abbrechen</button>
+    <button class="btn p" id="save" type="button">Speichern</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var API='https://transport.opendata.ch/v1/';
+  var $=function(id){return document.getElementById(id)};
+
+  // Einstellungen: URL-Parameter > gespeichert > Standard
+  var cfg={station:'Allschwil, Dorf',walk:4,limit:9,night:'23-6'};
+  try{var s=JSON.parse(localStorage.getItem('abf')||'{}');for(var k in s)cfg[k]=s[k]}catch(e){}
+  var qs=location.search.replace(/^\?/,'').split('&');
+  for(var i=0;i<qs.length;i++){var p=qs[i].split('=');if(p[0]&&p[1]!==undefined){
+    var v=decodeURIComponent(p[1].replace(/\+/g,' '));
+    if(p[0]==='station')cfg.station=v;if(p[0]==='walk')cfg.walk=+v;if(p[0]==='limit')cfg.limit=+v;if(p[0]==='night')cfg.night=v;}}
+
+  var data=[],lastOk=0,timer=null;
+
+  function pad(n){return(n<10?'0':'')+n}
+  function hm(d){return pad(d.getHours())+':'+pad(d.getMinutes())}
+  function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
+
+  function load(){
+    var url=API+'stationboard?station='+encodeURIComponent(cfg.station)+'&limit='+(cfg.limit+6)+'&_='+Date.now();
+    var x=new XMLHttpRequest();
+    x.open('GET',url);x.timeout=15000;
+    x.onload=function(){
+      try{
+        var j=JSON.parse(x.responseText);
+        if(j.station&&j.station.name)$('stn').textContent=j.station.name;
+        var sb=j.stationboard||[];
+        if(!(sb instanceof Array)){var arr=[];for(var key in sb)arr.push(sb[key]);sb=arr}
+        data=[];
+        for(var i=0;i<sb.length;i++){
+          var b=sb[i]||{},st=b.stop||{},dl=+st.delay||0;
+          var ts=+st.departureTimestamp||parseTs(st.departure);
+          if(!ts)continue;
+          data.push({cat:b.category,nr:b.number||b.name,to:b.to,plan:ts*1000,dl:dl,t:(ts+dl*60)*1000,pl:st.platform});
+        }
+        data.sort(function(a,b){return a.t-b.t});
+        lastOk=Date.now();render();
+      }catch(e){fail()}
+    };
+    x.onerror=x.ontimeout=fail;
+    x.send();
+  }
+  // "2026-12-18T07:33:00+0100" -> Sekunden (funktioniert auch in altem Safari)
+  function parseTs(s){
+    var m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)([+-])(\d\d):?(\d\d)$/.exec(s||'');
+    if(!m)return 0;
+    var off=(+m[8]*60+ +m[9])*(m[7]==='+'?1:-1);
+    return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])/1000-off*60;
+  }
+  function fail(){
+    var f=$('foot');f.className='err';
+    $('stat').textContent='Keine Verbindung'+(lastOk?' – Stand '+hm(new Date(lastOk)):'');
+    render(true);
+  }
+
+  function render(keepFoot){
+    var now=Date.now(),walk=(+cfg.walk||0)*60000,out=[],n=0;
+    for(var i=0;i<data.length&&n<cfg.limit;i++){
+      var d=data[i],m=Math.floor((d.t-now)/60000);
+      if(d.t<now-30000)continue; n++;
+      var cls='',hint=d.pl?'Kante '+esc(d.pl):'',late=false;
+      if(walk){
+        var spare=d.t-now-walk;
+        if(spare<0)cls='miss';
+        else if(spare<120000){cls='go';hint='Jetzt losgehen'}
+      }
+      if(d.dl>0){late=true;hint=(hint?hint+' · ':'')+'+'+d.dl+' Min. ('+hm(new Date(d.plan))+')'}
+      var cat=(d.cat==='T'||d.cat==='B')?d.cat:'';
+      out.push('<li class="'+cls+'"><span class="ln '+cat+'">'+esc(d.nr)+'</span>'+
+        '<span class="to"><b>'+esc(d.to)+'</b><small class="'+(late&&cls!=='go'?'late':'')+'">'+(hint||hm(new Date(d.t)))+'</small></span>'+
+        '<span class="min">'+(m<=0?'jetzt':m+'<i>′</i>')+'</span></li>');
+    }
+    $('list').innerHTML=out.join('')||(keepFoot&&!lastOk
+      ?'<li><span class="to"><b>Kein Zugriff auf den Fahrplan</b><small>Die Seite muss in Safari über eine Internetadresse geöffnet werden, nicht als Vorschau oder Datei.</small></span></li>'
+      :'<li><span class="to"><b>Keine Abfahrten gefunden</b><small>Haltestelle in den Einstellungen prüfen.</small></span></li>');
+    $('sub').textContent=cfg.walk?cfg.walk+' Min. zu Fuss':'Tram und Bus';
+    if(!keepFoot&&lastOk){$('foot').className='';$('stat').textContent='Live · aktualisiert '+hm(new Date(lastOk))}
+  }
+
+  function tick(){
+    var d=new Date();$('clock').textContent=hm(d);
+    var r=(cfg.night||'').split('-'),a=+r[0],b=+r[1],h=d.getHours(),dim=false;
+    if(r.length===2&&!isNaN(a)&&!isNaN(b))dim=a>b?(h>=a||h<b):(h>=a&&h<b);
+    document.body.className=dim?'night':'';
+    if(data.length)render(!!$('foot').className);
+  }
+
+  // Einstellungen
+  var pick=null,st=null;
+  $('gear').onclick=function(){
+    pick=cfg.station;$('q').value=cfg.station;$('walk').value=cfg.walk;$('lim').value=cfg.limit;$('night').value=cfg.night;
+    $('hits').innerHTML='';$('set').className='on';
+  };
+  $('cancel').onclick=function(){$('set').className=''};
+  $('q').oninput=function(){
+    clearTimeout(st);var q=this.value;pick=q;
+    if(q.length<3){$('hits').innerHTML='';return}
+    st=setTimeout(function(){
+      var x=new XMLHttpRequest();
+      x.open('GET',API+'locations?type=station&query='+encodeURIComponent(q));
+      x.onload=function(){try{
+        var l=JSON.parse(x.responseText).stations||[];
+        $('hits').innerHTML=l.slice(0,6).map(function(s){return'<button type="button" data-n="'+esc(s.name)+'">'+esc(s.name)+'</button>'}).join('');
+      }catch(e){}};
+      x.send();
+    },350);
+  };
+  $('hits').onclick=function(e){
+    var n=e.target.getAttribute&&e.target.getAttribute('data-n');
+    if(n){pick=n;$('q').value=n;$('hits').innerHTML=''}
+  };
+  $('save').onclick=function(){
+    cfg.station=pick||cfg.station;
+    cfg.walk=Math.max(0,Math.min(30,+$('walk').value||0));
+    cfg.limit=Math.max(4,Math.min(20,+$('lim').value||9));
+    cfg.night=$('night').value.replace(/\s/g,'');
+    try{localStorage.setItem('abf',JSON.stringify(cfg))}catch(e){}
+    $('set').className='';$('stn').textContent=cfg.station;data=[];$('list').innerHTML='';load();
+  };
+
+  // Start: Uhr jede Sekunde, Daten alle 30 s, nach dem Aufwachen sofort
+  tick();setInterval(tick,1000);
+  load();setInterval(load,30000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});
+  // Alle 6 Stunden neu laden, damit Safari auf Dauer stabil bleibt
+  setTimeout(function(){location.reload()},6*3600*1000);
+})();
+</script>
+</body>
+</html>
