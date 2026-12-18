@@ -40,20 +40,32 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
 li.go .min{color:var(--go)}
 li.go .to small{color:var(--go)}
 
-/* Querformat: kompakter Kopf, Abfahrten in zwei Spalten */
+/* Grosse Darstellung: Zeilen teilen sich den ganzen Bildschirm */
+body{display:flex;flex-direction:column}
+#list{flex:1;display:flex;flex-direction:column;padding:0 20px 56px}
+#list li{flex:1;gap:3vmin;padding:1vmin 0}
+.ln{height:clamp(40px,12vmin,120px);min-width:clamp(52px,16vmin,160px);font-size:clamp(22px,7.5vmin,72px);border-radius:1.2vmin}
+.ln.B{border-radius:99px}
+.to b{font-size:clamp(20px,7vmin,68px);line-height:1.1}
+.to small{font-size:clamp(13px,3.6vmin,32px)}
+.tm{font-size:clamp(20px,7vmin,68px)}
+.min{font-size:clamp(30px,12vmin,120px)}
 @media (orientation:landscape){
- header{padding:8px 20px 6px;border-top-width:4px}
- #stn{font-size:clamp(20px,6vh,34px)}
- #clock{font-size:clamp(28px,12vh,60px)}
+ header{padding:8px 20px 4px;border-top-width:4px}
+ #stn{font-size:clamp(20px,7vh,40px)}
+ #clock{font-size:clamp(30px,13vh,72px)}
  #sub{font-size:13px;margin-top:2px}
- #list{columns:2;column-gap:28px;padding-bottom:50px}
- #list li{break-inside:avoid;-webkit-column-break-inside:avoid}
- #list li{padding:6px 0;gap:10px}
- .ln{height:clamp(30px,8vh,44px);min-width:clamp(40px,10vh,56px);font-size:clamp(16px,5vh,22px)}
- .to b{font-size:clamp(15px,4.8vh,24px)}
- .to small{font-size:12px}
- .min{font-size:clamp(22px,8vh,44px)}
- .tm{font-size:clamp(15px,4.8vh,24px)}
+ .ln{height:13vh;min-width:17vh;font-size:8.5vh}
+ .to b,.tm{font-size:9vh}
+ .to small{font-size:4vh}
+ .min{font-size:15vh}
+}
+@media (orientation:portrait){
+ #list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ln to min" "ln tm min";column-gap:4vw;align-content:center}
+ .ln{grid-area:ln}.to{grid-area:to}.tm{grid-area:tm}.min{grid-area:min}
+ .to b{font-size:clamp(19px,6.4vw,44px);white-space:normal;overflow:visible;overflow-wrap:anywhere}
+ .tm{font-size:clamp(18px,6vw,40px)}
+ .min{font-size:clamp(34px,14vw,96px)}
 }
 #foot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px calc(10px + env(safe-area-inset-bottom));color:var(--mute);font-size:13px;background:var(--bg)}
 #foot.err{color:var(--red)}
@@ -93,8 +105,10 @@ li.go .to small{color:var(--go)}
   <label for="walk">Fussweg zur Haltestelle (Minuten)</label>
   <input id="walk" type="number" min="0" max="30" inputmode="numeric">
   <p>Gelb = jetzt losgehen, damit ihr es erwischt. Verbindungen, die zu Fuss nicht mehr erreichbar sind, werden blass.</p>
+  <label for="dir">Nur Ziele, die so beginnen (mit Komma trennen, leer = alle)</label>
+  <input id="dir" type="text" placeholder="Basel,Riehen">
   <label for="lim">Anzahl Abfahrten</label>
-  <input id="lim" type="number" min="4" max="20" inputmode="numeric">
+  <input id="lim" type="number" min="1" max="20" inputmode="numeric">
   <label for="night">Nachts abdunkeln (von–bis, Stunde)</label>
   <input id="night" type="text" placeholder="23-6">
   <div class="row">
@@ -109,12 +123,12 @@ li.go .to small{color:var(--go)}
   var $=function(id){return document.getElementById(id)};
 
   // Einstellungen: URL-Parameter > gespeichert > Standard
-  var cfg={station:'Allschwil, Dorf',walk:4,limit:9,night:'23-6'};
-  try{var s=JSON.parse(localStorage.getItem('abf')||'{}');for(var k in s)cfg[k]=s[k]}catch(e){}
+  var cfg={station:'Allschwil, Dorf',walk:4,limit:4,night:'23-6',dir:'Basel,Riehen'};
+  try{var s=JSON.parse(localStorage.getItem('abf2')||localStorage.getItem('abf')||'{}');for(var k in s)if(!(k==='limit'&&!localStorage.getItem('abf2')))cfg[k]=s[k]}catch(e){}
   var qs=location.search.replace(/^\?/,'').split('&');
   for(var i=0;i<qs.length;i++){var p=qs[i].split('=');if(p[0]&&p[1]!==undefined){
     var v=decodeURIComponent(p[1].replace(/\+/g,' '));
-    if(p[0]==='station')cfg.station=v;if(p[0]==='walk')cfg.walk=+v;if(p[0]==='limit')cfg.limit=+v;if(p[0]==='night')cfg.night=v;}}
+    if(p[0]==='station')cfg.station=v;if(p[0]==='walk')cfg.walk=+v;if(p[0]==='limit')cfg.limit=+v;if(p[0]==='night')cfg.night=v;if(p[0]==='dir')cfg.dir=v;}}
 
   var data=[],lastOk=0,timer=null;
 
@@ -162,7 +176,12 @@ li.go .to small{color:var(--go)}
   }
   function upcoming(){
     var now=Date.now(),r=[];
-    for(var i=0;i<data.length;i++)if(data[i].t>now-30000)r.push(data[i]);
+    var f=(cfg.dir||'').split(',').map(function(x){return x.replace(/^\s+|\s+$/g,'').toLowerCase()}).filter(function(x){return x});
+    for(var i=0;i<data.length;i++){
+      var d=data[i],to=String(d.to||'').toLowerCase(),ok=!f.length;
+      for(var j=0;j<f.length;j++)if(to.indexOf(f[j])===0)ok=true;
+      if(ok&&d.t>now-30000)r.push(d);
+    }
     return r;
   }
   // "2026-12-18T07:33:00+0100" -> Sekunden (funktioniert auch in altem Safari)
@@ -194,10 +213,7 @@ li.go .to small{color:var(--go)}
     $('list').innerHTML=out.join('')||(keepFoot&&!lastOk
       ?'<li><span class="to"><b>Kein Zugriff auf den Fahrplan</b><small>Die Seite muss in Safari über eine Internetadresse geöffnet werden, nicht als Vorschau oder Datei.</small></span></li>'
       :'<li><span class="to"><b>Keine Abfahrten gefunden</b><small>Haltestelle in den Einstellungen prüfen.</small></span></li>');
-    // Nur so viele Zeilen zeigen, wie über der Fusszeile Platz haben
-    var L=$('list'),ft=$('foot').getBoundingClientRect().top,k=0;
-    while(L.children.length>1&&L.getBoundingClientRect().bottom-50>ft&&k++<30)L.removeChild(L.lastChild);
-    $('sub').textContent=cfg.walk?cfg.walk+' Min. zu Fuss':'Tram und Bus';
+    $('sub').textContent=cfg.walk?'Richtung Basel · '+cfg.walk+' Min. zu Fuss':'Richtung Basel';
     if(!keepFoot&&lastOk){$('foot').className='';$('stat').textContent='Live · '+data.length+' Abfahrten geladen · '+hm(new Date(lastOk))}
   }
 
@@ -212,7 +228,7 @@ li.go .to small{color:var(--go)}
   // Einstellungen
   var pick=null,st=null;
   $('gear').onclick=function(){
-    pick=cfg.station;$('q').value=cfg.station;$('walk').value=cfg.walk;$('lim').value=cfg.limit;$('night').value=cfg.night;
+    pick=cfg.station;$('q').value=cfg.station;$('walk').value=cfg.walk;$('lim').value=cfg.limit;$('night').value=cfg.night;$('dir').value=cfg.dir||'';
     $('hits').innerHTML='';$('set').className='on';
   };
   $('cancel').onclick=function(){$('set').className=''};
@@ -236,9 +252,9 @@ li.go .to small{color:var(--go)}
   $('save').onclick=function(){
     cfg.station=pick||cfg.station;
     cfg.walk=Math.max(0,Math.min(30,+$('walk').value||0));
-    cfg.limit=Math.max(4,Math.min(20,+$('lim').value||9));
+    cfg.limit=Math.max(1,Math.min(20,+$('lim').value||4));cfg.dir=$('dir').value;
     cfg.night=$('night').value.replace(/\s/g,'');
-    try{localStorage.setItem('abf',JSON.stringify(cfg))}catch(e){}
+    try{localStorage.setItem('abf2',JSON.stringify(cfg))}catch(e){}
     $('set').className='';$('stn').textContent=cfg.station;data=[];$('list').innerHTML='';load();
   };
 
